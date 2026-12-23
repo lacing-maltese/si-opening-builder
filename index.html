@@ -84,6 +84,7 @@
             <div id="modifierLibrary" class="container-box"></div>
         </div>
         <div>
+            <button id="undoBtn" class="base-button">Undo</button>
             <button id="commitBtn" class="base-button commit-action">Commit Turn</button>
             <button id="clearBtn" class="base-button clear-action">Clear Turn</button>
         </div>
@@ -95,6 +96,8 @@
 let leftTokens = [];
 let rightTokens = [];
 let lastSide = null;
+let undoStack = [];
+
 
 document.addEventListener('DOMContentLoaded', () => {
     Object.keys(SPIRIT_DATABASE).forEach(spiritName => {
@@ -108,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('playCardBtn').onclick = () => handleManualCard();
     document.getElementById('addModifierBtn').onclick = () => handleManualModifier();
     document.getElementById('commitBtn').onclick = commitTurn;
-    document.getElementById('clearBtn').onclick = clearCurrentTurn;
+    document.getElementById('clearBtn').onclick = clearCurrentTurn; document.getElementById('undoBtn').onclick = undoLast;
 
     document.getElementById('history').onclick = () => {
         const ta = document.getElementById('history');
@@ -117,14 +120,16 @@ document.addEventListener('DOMContentLoaded', () => {
         ta.setSelectionRange(0, ta.value.length);
     };
 
-    renderProfile("Generic");
+    renderProfile("Choose A Spirit");
 });
 
 function renderProfile(spiritName) {
     leftTokens = [];
     rightTokens = [];
     lastSide = null;
+    undoStack = [];
     updatePreview();
+
 
     const spiritData = SPIRIT_DATABASE[spiritName];
     document.getElementById('growthContainer').innerHTML = '';
@@ -157,11 +162,25 @@ function renderProfile(spiritName) {
     });
 }
 
+function saveForUndo() {
+    undoStack.push({ left: [...leftTokens], right: [...rightTokens], side: lastSide });
+}
+function undoLast() {
+    const previous = undoStack.pop();
+    if (!previous) return;
+    leftTokens = previous.left;
+    rightTokens = previous.right;
+    lastSide = previous.side;
+    updatePreview();
+}
+
 function logTokenEntry(token) {
+    saveForUndo();
     leftTokens.push(token);
     lastSide = 'left';
     updatePreview();
 }
+
 
 function handleManualCard() {
     const cardName = document.getElementById('cardInput').value.trim();
@@ -172,6 +191,7 @@ function handleManualCard() {
 }
 
 function executeCardPlay(cardName) {
+    saveForUndo();
     rightTokens.push(cardName);
     lastSide = 'right';
     updatePreview();
@@ -187,10 +207,13 @@ function handleManualModifier() {
 
 function executeModifier(modifierText) {
     if (lastSide === 'right' && rightTokens.length > 0) {
+        saveForUndo();
         rightTokens[rightTokens.length - 1] += "(" + modifierText + ")";
     } else if (lastSide === 'left' && leftTokens.length > 0) {
+        saveForUndo();
         leftTokens[leftTokens.length - 1] += "(" + modifierText + ")";
     }
+
     updatePreview();
 }
 
@@ -211,7 +234,9 @@ function clearCurrentTurn() {
     leftTokens = [];
     rightTokens = [];
     lastSide = null;
+    undoStack = [];
     updatePreview();
+
 }
 
 function commitTurn() {
@@ -221,7 +246,9 @@ function commitTurn() {
     leftTokens = [];
     rightTokens = [];
     lastSide = null;
+    undoStack = [];
     updatePreview();
+
 }
 
 function buildFullString() {
